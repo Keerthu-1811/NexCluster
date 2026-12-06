@@ -10,6 +10,7 @@ from pathlib import Path
 from .hardware import Calibration, RawSample
 
 LOGGER = logging.getLogger(__name__)
+OPTIONAL_BUTTONS = ("parking_brake", "trip_button", "gear_p", "gear_r", "gear_n", "gear_d")
 
 
 class NexClusterAdapter:
@@ -25,17 +26,30 @@ class NexClusterAdapter:
         try:
             self.adc = adc_factory(config["adc_bus"], config["adc_address"])
             self._resources.callback(self.adc.close)
-            self.buttons = []
-            for name in ("accelerator", "mode_button"):
-                active_high = config[f"{name}_active_high"]
-                if type(active_high) is not bool:
-                    raise ValueError(f"{name}_active_high must be a boolean")
-                button = button_factory(config[f"{name}_bcm_gpio"], pull_up=not active_high)
-                self._resources.callback(button.close)
-                self.buttons.append(button)
+            self.buttons = [
+                self._make_button(config, button_factory, name, required=True)
+                for name in ("accelerator", "mode_button")
+            ]
+            self.optional_buttons = {
+                name: self._make_button(config, button_factory, name, required=False)
+                for name in OPTIONAL_BUTTONS
+            }
         except BaseException:
             self._resources.close()
             raise
+
+    def _make_button(self, config, button_factory, name, *, required: bool):
+        pin_key = f"{name}_bcm_gpio"
+        if pin_key not in config or config[pin_key] is None:
+            if required:
+                raise KeyError(pin_key)
+            return None
+        active_high = config.get(f"{name}_active_high", False)
+        if type(active_high) is not bool:
+            raise ValueError(f"{name}_active_high must be a boolean")
+        button = button_factory(config[pin_key], pull_up=not active_high)
+        self._resources.callback(button.close)
+        return button
 
     def _read(self, getter):
         try:
@@ -45,9 +59,13 @@ class NexClusterAdapter:
             return None
 
     def _sample_sync(self):
-        volts = [self._read(lambda: self.adc.read_voltage(channel)) for channel in self.channels]
-        buttons = [self._read(lambda: button.is_pressed) for button in self.buttons]
-        return RawSample(*volts, *buttons)
+        volts = [self._read(lambda ch=channel: self.adc.read_voltage(ch)) for channel in self.channels]
+        buttons = [self._read(lambda b=button: b.is_pressed) for button in self.buttons]
+        optional = {
+            name: (None if button is None else self._read(lambda b=button: b.is_pressed))
+            for name, button in self.optional_buttons.items()
+        }
+        return RawSample(*volts, *buttons, **optional)
 
     async def sample(self):
         async with self._lock:

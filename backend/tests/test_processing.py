@@ -23,3 +23,39 @@ def test_processing_calibration_hysteresis_and_missing_values():
     assert last.driving_mode == DrivingMode.SPORT
     assert last.fuel_percent is None and last.battery_voltage is None
     assert last.simulated_speed_kmh is None
+
+
+def test_processing_parking_brake_gear_selector_and_trip_button():
+    fixture = Calibration(
+        fuel_min=0, fuel_max=100, battery_ratio=1, battery_offset=0,
+        ambient_min=0, ambient_max=100, night_at=20, day_at=60,
+        poll_seconds=0.1, debounce_seconds=0.05, smoothing=1,
+    )
+    processor = Processor(fixture)
+    # Engage parking brake in P, then try pressing accelerator -> speed stays 0 with warning
+    processor.update(RawSample(50, 12, 80, True, False, parking_brake=True, trip_button=False, gear_p=True, gear_r=False, gear_n=False, gear_d=False), 0.0)
+    guarded = processor.update(RawSample(50, 12, 80, True, False, parking_brake=True, trip_button=False, gear_p=True, gear_r=False, gear_n=False, gear_d=False), 0.2)
+    assert guarded.parking_brake is True
+    assert guarded.parking_warning is True
+    assert guarded.gear == "P"
+    assert guarded.simulated_speed_kmh == 0
+
+    # Release parking brake and shift to D -> accelerates into D1
+    processor.update(RawSample(50, 12, 80, True, False, parking_brake=False, trip_button=True, gear_p=False, gear_r=False, gear_n=False, gear_d=True), 0.3)
+    driving = processor.update(RawSample(50, 12, 80, True, False, parking_brake=False, trip_button=True, gear_p=False, gear_r=False, gear_n=False, gear_d=True), 0.4)
+    assert driving.parking_brake is False
+    assert driving.parking_warning is False
+    assert driving.gear == "D1"
+    assert driving.simulated_speed_kmh > 0
+
+    # Short-press release on trip_button triggers "next"
+    processor.update(RawSample(50, 12, 80, False, False, parking_brake=False, trip_button=False, gear_p=False, gear_r=False, gear_n=False, gear_d=True), 0.5)
+    processor.update(RawSample(50, 12, 80, False, False, parking_brake=False, trip_button=False, gear_p=False, gear_r=False, gear_n=False, gear_d=True), 0.6)
+    assert processor.pending_trip_action == "next"
+
+    # Long-press (>= 1.5s) on trip_button triggers "reset"
+    processor.update(RawSample(50, 12, 80, False, False, parking_brake=False, trip_button=True, gear_p=False, gear_r=False, gear_n=False, gear_d=True), 1.0)
+    processor.update(RawSample(50, 12, 80, False, False, parking_brake=False, trip_button=True, gear_p=False, gear_r=False, gear_n=False, gear_d=True), 1.1)
+    assert processor.pending_trip_action is None
+    processor.update(RawSample(50, 12, 80, False, False, parking_brake=False, trip_button=True, gear_p=False, gear_r=False, gear_n=False, gear_d=True), 2.7)
+    assert processor.pending_trip_action == "reset"
