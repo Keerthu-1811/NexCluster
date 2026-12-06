@@ -1,0 +1,363 @@
+{
+  "$defs": {
+    "DrivingMode": {
+      "enum": [
+        "eco",
+        "sport"
+      ],
+      "title": "DrivingMode",
+      "type": "string"
+    },
+    "NavigationState": {
+      "additionalProperties": false,
+      "properties": {
+        "protocol_version": {
+          "const": 1,
+          "default": 1,
+          "title": "Protocol Version",
+          "type": "integer"
+        },
+        "sequence": {
+          "maximum": 65535,
+          "minimum": 0,
+          "title": "Sequence",
+          "type": "integer"
+        },
+        "navigation_active": {
+          "default": false,
+          "title": "Navigation Active",
+          "type": "boolean"
+        },
+        "maneuver": {
+          "default": "unknown",
+          "enum": [
+            "unknown",
+            "continue_straight",
+            "turn_left",
+            "turn_right",
+            "slight_left",
+            "slight_right",
+            "u_turn",
+            "roundabout",
+            "arrive"
+          ],
+          "title": "Maneuver",
+          "type": "string"
+        },
+        "distance_to_turn_m": {
+          "anyOf": [
+            {
+              "maximum": 1000000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Distance To Turn M"
+        },
+        "instruction": {
+          "default": "",
+          "maxLength": 160,
+          "title": "Instruction",
+          "type": "string"
+        },
+        "timestamp_ms": {
+          "minimum": 0,
+          "title": "Timestamp Ms",
+          "type": "integer"
+        },
+        "nav_eta": {
+          "anyOf": [
+            {
+              "maxLength": 16,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Nav Eta"
+        },
+        "nav_remaining_km": {
+          "anyOf": [
+            {
+              "maximum": 100000.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Nav Remaining Km"
+        },
+        "route_preview_m": {
+          "anyOf": [
+            {
+              "items": {
+                "items": {
+                  "maximum": 500,
+                  "minimum": -500,
+                  "type": "integer"
+                },
+                "maxItems": 2,
+                "minItems": 2,
+                "type": "array"
+              },
+              "maxItems": 10,
+              "minItems": 2,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Route Preview M"
+        }
+      },
+      "required": [
+        "sequence",
+        "timestamp_ms"
+      ],
+      "title": "NavigationState",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "protocol_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Protocol Version",
+      "type": "integer"
+    },
+    "sequence": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Sequence",
+      "type": "integer"
+    },
+    "updated_at": {
+      "format": "date-time",
+      "title": "Updated At",
+      "type": "string"
+    },
+    "fuel_percent": {
+      "anyOf": [
+        {
+          "maximum": 100.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Fuel Percent"
+    },
+    "battery_voltage": {
+      "anyOf": [
+        {
+          "maximum": 60.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Battery Voltage"
+    },
+    "simulated_speed_kmh": {
+      "anyOf": [
+        {
+          "maximum": 300.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Simulated Speed Kmh"
+    },
+    "driving_mode": {
+      "$ref": "#/$defs/DrivingMode",
+      "default": "eco"
+    },
+    "accelerator_pressed": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Accelerator Pressed"
+    },
+    "ambient_light_condition": {
+      "default": "unavailable",
+      "enum": [
+        "bright",
+        "moderate",
+        "dark",
+        "unavailable"
+      ],
+      "title": "Ambient Light Condition",
+      "type": "string"
+    },
+    "display_theme": {
+      "default": "unavailable",
+      "enum": [
+        "day",
+        "night",
+        "unavailable"
+      ],
+      "title": "Display Theme",
+      "type": "string"
+    },
+    "navigation": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/NavigationState"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "telemetry_source": {
+      "default": "sensor",
+      "enum": [
+        "sensor",
+        "simulated"
+      ],
+      "title": "Telemetry Source",
+      "type": "string"
+    },
+    "ble_connected": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Ble Connected"
+    },
+    "odo_km": {
+      "default": 0,
+      "title": "Odo Km",
+      "type": "number"
+    },
+    "trip_a_km": {
+      "default": 0,
+      "title": "Trip A Km",
+      "type": "number"
+    },
+    "trip_b_km": {
+      "default": 0,
+      "title": "Trip B Km",
+      "type": "number"
+    },
+    "trip_a_seconds": {
+      "default": 0,
+      "title": "Trip A Seconds",
+      "type": "number"
+    },
+    "trip_b_seconds": {
+      "default": 0,
+      "title": "Trip B Seconds",
+      "type": "number"
+    },
+    "active_trip": {
+      "default": "A",
+      "enum": [
+        "A",
+        "B"
+      ],
+      "title": "Active Trip",
+      "type": "string"
+    },
+    "average_speed_kmh": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Average Speed Kmh"
+    },
+    "range_km": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Range Km"
+    },
+    "economy_km_per_l": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Economy Km Per L"
+    },
+    "parking_brake": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Parking Brake"
+    },
+    "parking_warning": {
+      "default": false,
+      "title": "Parking Warning",
+      "type": "boolean"
+    },
+    "gear": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Gear"
+    }
+  },
+  "title": "VehicleState",
+  "type": "object"
+}

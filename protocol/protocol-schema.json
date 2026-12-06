@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Visteon navigation message v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["protocol_version", "sequence", "navigation_active", "maneuver", "distance_to_turn_m", "instruction", "timestamp_ms"],
+  "properties": {
+    "protocol_version": {"const": 1},
+    "sequence": {"type": "integer", "minimum": 0, "maximum": 65535},
+    "navigation_active": {"type": "boolean"},
+    "maneuver": {"enum": ["continue_straight", "turn_left", "turn_right", "slight_left", "slight_right", "u_turn", "roundabout", "arrive", "unknown"]},
+    "distance_to_turn_m": {"type": ["integer", "null"], "minimum": 0, "maximum": 1000000},
+    "instruction": {"type": "string", "maxLength": 160},
+    "timestamp_ms": {"type": "integer", "minimum": 0},
+    "nav_eta": {"type": ["string", "null"], "maxLength": 16},
+    "nav_remaining_km": {"type": ["number", "null"], "minimum": 0, "maximum": 100000},
+    "route_preview_m": {
+      "type": ["array", "null"], "minItems": 2, "maxItems": 10,
+      "items": {"type": "array", "minItems": 2, "maxItems": 2,
+        "items": {"type": "integer", "minimum": -500, "maximum": 500}}
+    }
+  }
+}

@@ -1,0 +1,28 @@
+# Local Python environments and runtime state
+.venv*/
+venv/
+__pycache__/
+.pytest_cache/
+*.py[cod]
+*.log
+*.sqlite*
+trips.json
+bench-trips.json
+
+# Local settings, credentials and tooling
+.env
+.env.*
+!.env.example
+*.env
+!*.env.example
+hardware.toml
+.idea/
+*.iml
+.github/modernize/
+
+# Android and deployment outputs
+*.apk
+*.aab
+*.tar.gz
+local.properties
+GeneratedPluginRegistrant.java

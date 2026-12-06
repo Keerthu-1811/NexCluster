@@ -1,0 +1,24 @@
+# Template for the board-specific adapter factory. Supply measured values.
+# NexCluster proposed wiring. Confirm against the actual bench before enabling.
+adc_model = "ADS1115"
+adc_interface = "I2C"
+adc_bus = 1
+adc_address = 0x48
+fuel_adc_channel = 0
+battery_adc_channel = 1
+ldr_adc_channel = 2
+accelerator_bcm_gpio = 17
+mode_button_bcm_gpio = 27
+accelerator_active_high = false
+mode_button_active_high = false
+# fuel_min =
+# fuel_max =
+# battery_ratio =
+# battery_offset =
+# ambient_min =
+# ambient_max =
+# night_at =
+# day_at =
+# poll_seconds =
+# debounce_seconds =
+# smoothing =
