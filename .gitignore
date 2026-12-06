@@ -1,21 +1,28 @@
-# Python
-__pycache__/
-*.py[cod]
-*$py.class
-*.egg-info/
-.Python
-
-# Virtual environments
-.venv/
+# Local Python environments and runtime state
+.venv*/
 venv/
-env/
-
-# IDE & OS
-.vscode/
-.idea/
-.DS_Store
-Thumbs.db
-
-# Temporary / Generated artifacts
+__pycache__/
+.pytest_cache/
+*.py[cod]
 *.log
-cluster_preview.png
+*.sqlite*
+trips.json
+bench-trips.json
+
+# Local settings, credentials and tooling
+.env
+.env.*
+!.env.example
+*.env
+!*.env.example
+hardware.toml
+.idea/
+*.iml
+.github/modernize/
+
+# Android and deployment outputs
+*.apk
+*.aab
+*.tar.gz
+local.properties
+GeneratedPluginRegistrant.java

@@ -1,0 +1,70 @@
+{
+  "telemetry": [
+    {
+      "input": {
+        "sequence": 42,
+        "fuel_percent": 74,
+        "battery_voltage": 12.6,
+        "simulated_speed_kmh": 67,
+        "accelerator_pressed": true,
+        "ambient_light_condition": "bright",
+        "display_theme": "night"
+      },
+      "hex": "012a0002e81c38312c1a000100000000"
+    },
+    {
+      "input": {
+        "sequence": 65535,
+        "fuel_percent": 100,
+        "battery_voltage": 60,
+        "simulated_speed_kmh": 300,
+        "driving_mode": "sport",
+        "ambient_light_condition": "dark",
+        "display_theme": "day"
+      },
+      "hex": "01ffff01102760ea3075020000000000"
+    },
+    {
+      "input": {},
+      "hex": "01000000ffffffffffff030200000000"
+    },
+    {
+      "input": {
+        "fuel_percent": 0,
+        "battery_voltage": 0,
+        "simulated_speed_kmh": 0
+      },
+      "hex": "01000000000000000000030200000000"
+    }
+  ],
+  "invalid": [
+    "00",
+    "02000000ffffffffffff030200000000",
+    "01000000ffffffffffff040200000000"
+  ],
+  "navigation": {
+    "body": {
+      "protocol_version": 1,
+      "sequence": 42,
+      "navigation_active": true,
+      "maneuver": "turn_left",
+      "distance_to_turn_m": 180,
+      "instruction": "Turn left",
+      "timestamp_ms": 123
+    },
+    "fragments": [
+      "012a00000b7b2270726f746f636f6c5f76657273",
+      "012a00010b696f6e223a312c2273657175656e63",
+      "012a00020b65223a34322c226e61766967617469",
+      "012a00030b6f6e5f616374697665223a74727565",
+      "012a00040b2c226d616e6575766572223a227475",
+      "012a00050b726e5f6c656674222c226469737461",
+      "012a00060b6e63655f746f5f7475726e5f6d223a",
+      "012a00070b3138302c22696e737472756374696f",
+      "012a00080b6e223a225475726e206c656674222c",
+      "012a00090b2274696d657374616d705f6d73223a",
+      "012a000a0b3132337d"
+    ],
+    "ack": "012a0000"
+  }
+}

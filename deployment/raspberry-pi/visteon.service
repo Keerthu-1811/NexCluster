@@ -1,0 +1,18 @@
+[Unit]
+Description=Visteon vehicle state and BLE peripheral
+After=bluetooth.service
+Requires=bluetooth.service
+
+[Service]
+Type=simple
+User=visteon
+StateDirectory=visteon
+Environment=VISTEON_TRIP_FILE=/var/lib/visteon/trips.json
+EnvironmentFile=/etc/visteon/visteon.env
+ExecStart=/bin/sh /opt/visteon/deployment/raspberry-pi/start-backend.sh
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target
