@@ -141,15 +141,16 @@ class _SimpleWSClient:
 class WebSocketHAL(BaseHAL):
     """Consumes authoritative vehicle & navigation snapshots from FastAPI /ws/vehicle."""
 
-    def __init__(self, state: VehicleState, ws_url: str = settings.WS_VEHICLE_URL):
+    def __init__(self, state: VehicleState, ws_url: str = settings.WS_VEHICLE_URL, *, hardware_only=False):
         super().__init__(state)
         self.ws_url = ws_url
+        self.hardware_only = hardware_only
         self._thread = None
         self._client = None
 
         # Configure VehicleState for backend-driven telemetry
         self.state.external_speed_mode = True
-        self.state.telemetry_source = "simulated"
+        self.state.telemetry_source = "sensor" if hardware_only else "simulated"
         self.state.ws_connected = False
 
     def start(self):
@@ -166,13 +167,14 @@ class WebSocketHAL(BaseHAL):
             try:
                 client.connect()
                 backoff = 0.5
-                self.state.set_ws_connected(True)
                 print(f"[WS HAL] Connected to {self.ws_url}")
 
                 while self._running:
                     msg = client.recv_text()
                     data = json.loads(msg)
                     if isinstance(data, dict):
+                        if self.hardware_only and data.get("telemetry_source") != "sensor":
+                            raise ValueError("Hardware dashboard requires sensor telemetry")
                         self.state.apply_ws_snapshot(data)
             except Exception as err:
                 if self._running:

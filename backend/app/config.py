@@ -1,13 +1,18 @@
 import os
 import sys
+from pathlib import Path
 
 
 def vehicle_source() -> str:
     source = os.getenv("VEHICLE_SOURCE")
     if source is None:
-        return "simulation" if os.getenv("VISTEON_ENABLE_SIMULATION") == "1" else "unavailable"
-    if source not in {"simulation", "hardware"}:
+        source = "simulation" if os.getenv("VISTEON_ENABLE_SIMULATION") == "1" else "unavailable"
+    elif source not in {"simulation", "hardware"}:
         raise ValueError("VEHICLE_SOURCE must be simulation or hardware")
+    if source == "simulation":
+        model = Path("/proc/device-tree/model")
+        if model.is_file() and b"Raspberry Pi" in model.read_bytes():
+            raise RuntimeError("Raspberry Pi deployment requires VEHICLE_SOURCE=hardware")
     return source
 
 
