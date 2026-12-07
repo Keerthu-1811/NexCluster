@@ -32,12 +32,18 @@ def is_raspberry_pi() -> bool:
 def main():
     parser = argparse.ArgumentParser(description="NexCluster - Smart Digital Instrument Cluster")
     parser.add_argument("--kiosk", action="store_true", help="Launch in fullscreen frameless kiosk mode")
+    parser.add_argument("--hardware-only", action="store_true", help="Accept only sensor telemetry from the shared backend")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--ws", action="store_true", help="Connect to FastAPI backend over WebSocket (/ws/vehicle)")
     parser.add_argument("--ws-url", default=settings.WS_VEHICLE_URL, help="WebSocket URL (default: ws://127.0.0.1:8000/ws/vehicle)")
     modes.add_argument("--sim", action="store_true", help="Force standalone keyboard simulator HAL")
     modes.add_argument("--hw", action="store_true", help="Force standalone physical hardware HAL")
     args = parser.parse_args()
+    on_pi = is_raspberry_pi()
+    hardware_only = args.hardware_only or on_pi
+    if hardware_only and (args.sim or args.hw):
+        parser.error("Hardware deployment uses the shared GPIO backend over WebSocket")
+    args.ws = args.ws or hardware_only
 
     QApplication.setAttribute(Qt.AA_EnableHighDpiScaling, True)
     QApplication.setAttribute(Qt.AA_UseHighDpiPixmaps, True)
@@ -47,22 +53,16 @@ def main():
     state = VehicleState()
     physics = PhysicsEngine(state)
 
-    on_pi = is_raspberry_pi()
     ble = None
 
     if args.ws:
         print(f"[INIT] WebSocket integration mode enabled ({args.ws_url}).")
         from hal.ws_hal import WebSocketHAL
-        hal = WebSocketHAL(state, ws_url=args.ws_url)
-    elif (args.hw or on_pi) and not args.sim:
+        hal = WebSocketHAL(state, ws_url=args.ws_url, hardware_only=hardware_only)
+    elif args.hw:
         print("[INIT] Raspberry Pi detected. Loading standalone HardwareHAL...")
-        try:
-            from hal.hardware_hal import HardwareHAL
-            hal = HardwareHAL(state)
-        except Exception as e:
-            print(f"[INIT] HardwareHAL failed ({e}). Falling back to MockHAL...")
-            from hal.mock_hal import MockHAL
-            hal = MockHAL(state)
+        from hal.hardware_hal import HardwareHAL
+        hal = HardwareHAL(state)
     else:
         print("[INIT] Standalone simulator mode. Loading MockHAL...")
         from hal.mock_hal import MockHAL
@@ -79,7 +79,8 @@ def main():
     run_kiosk = args.kiosk or on_pi
     window = ClusterMainWindow(
         state, physics, is_kiosk=run_kiosk,
-        simulator_url=args.ws_url if args.ws else None,
+        simulator_url=args.ws_url if args.ws and not hardware_only else None,
+        hardware_only=hardware_only,
     )
     window.show()
 

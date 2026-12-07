@@ -63,3 +63,20 @@ def test_processing_parking_brake_gear_selector_and_trip_button():
     eco = processor.update(RawSample(50, 12, 80, False, False, parking_brake=False, trip_button=True, gear_p=False, gear_r=False, gear_n=False, gear_d=True), 2.8)
     assert eco.driving_mode == DrivingMode.ECO
     assert processor.pending_trip_action == "next"
+
+
+def test_ambiguous_gear_inputs_do_not_request_acceleration():
+    processor = Processor(Calibration(
+        fuel_min=0, fuel_max=100, battery_ratio=1, battery_offset=0,
+        ambient_min=0, ambient_max=100, night_at=20, day_at=60,
+        poll_seconds=0.1, debounce_seconds=0, smoothing=1,
+    ))
+    drive = RawSample(50, 12, 80, True, False, gear_p=False, gear_d=True)
+    processor.update(drive, 0.0)
+    moving = processor.update(drive, 0.1)
+    assert moving.simulated_speed_kmh > 0
+
+    conflicting = RawSample(50, 12, 80, True, False, gear_p=True, gear_d=True)
+    guarded = processor.update(conflicting, 0.2)
+    assert guarded.gear == moving.gear
+    assert guarded.simulated_speed_kmh < moving.simulated_speed_kmh

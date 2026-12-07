@@ -17,11 +17,12 @@ from ui.components.realistic_cluster import RealisticClusterWidget
 
 class ClusterMainWindow(QMainWindow):
     def __init__(self, state: VehicleState, physics: PhysicsEngine, is_kiosk=False,
-                 simulator_url=None):
+                 simulator_url=None, hardware_only=False):
         super().__init__()
         self.state = state
         self.physics = physics
         self.is_kiosk = is_kiosk
+        self.hardware_only = hardware_only
         self.simulator_url = QUrl(simulator_url) if simulator_url else None
         self.simulator_requests = deque(maxlen=32)
         self.simulator_busy = False
@@ -108,6 +109,9 @@ class ClusterMainWindow(QMainWindow):
         if key == Qt.Key_I and not event.isAutoRepeat():
             self.state.center_info_page = (self.state.center_info_page + 1) % 3
             return
+        if self.hardware_only and key not in (Qt.Key_F11, Qt.Key_Escape):
+            super().keyPressEvent(event)
+            return
         if self.state.external_speed_mode and key not in (
             Qt.Key_F11, Qt.Key_Escape, Qt.Key_R, Qt.Key_Left, Qt.Key_Right
         ):
@@ -174,7 +178,7 @@ class ClusterMainWindow(QMainWindow):
         super().keyPressEvent(event)
 
     def keyReleaseEvent(self, event: QKeyEvent):
-        if event.key() == Qt.Key_Space and not event.isAutoRepeat():
+        if not self.hardware_only and event.key() == Qt.Key_Space and not event.isAutoRepeat():
             if self.state.external_speed_mode:
                 self._release_throttle()
             else:

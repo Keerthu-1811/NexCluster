@@ -59,6 +59,24 @@ def main():
                 wait_for(lambda: state.fuel_level == 31 and state.speed == 49)
                 assert state.drive_mode == "SPORT" and state.day_night_mode == "DAY"
                 assert state.battery_voltage == 12.1 and state.telemetry_source == "simulated"
+                hardware_state = VehicleState()
+                hardware_hal = WebSocketHAL(hardware_state, hal.ws_url, hardware_only=True)
+                rejected = threading.Event()
+                set_connected = hardware_state.set_ws_connected
+
+                def record_disconnect(connected):
+                    set_connected(connected)
+                    if not connected:
+                        rejected.set()
+
+                hardware_state.set_ws_connected = record_disconnect
+                hardware_hal.start()
+                try:
+                    assert rejected.wait(5), "Hardware dashboard did not reject simulated telemetry"
+                    assert not hardware_state.ws_connected
+                    assert hardware_state.telemetry_source == "sensor"
+                finally:
+                    hardware_hal.stop()
                 QTest.keyClick(window, Qt.Key_Up)
                 wait_for(lambda: state.fuel_level == 36)
                 assert client.get("/api/v1/vehicle/state").json()["fuel_percent"] == 36

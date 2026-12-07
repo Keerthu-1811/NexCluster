@@ -88,28 +88,27 @@ class Processor:
         self.gear_debouncers = {key: Debounce() for key in ("P", "R", "N", "D")}
         self.last = None
         self._selector: str | None = None
+        self._has_gear_hardware = False
         self._shift_warning_until = 0.0
         self.pending_trip_action: str | None = None
 
     def _update_gear_selector(self, raw: RawSample, now: float, speed: float | None, parking: bool | None) -> tuple[str | None, bool]:
         c = self.config
         gear_inputs = {"P": raw.gear_p, "R": raw.gear_r, "N": raw.gear_n, "D": raw.gear_d}
-        has_gear_hardware = any(val is not None for val in gear_inputs.values())
-        if not has_gear_hardware and self._selector is None:
-            return None, False
-
-        target = None
-        for key, val in gear_inputs.items():
-            if self.gear_debouncers[key].update(val, now, c.debounce_seconds) is True and target is None:
-                target = key
+        self._has_gear_hardware |= any(val is not None for val in gear_inputs.values())
+        active = [
+            key for key, val in gear_inputs.items()
+            if self.gear_debouncers[key].update(val, now, c.debounce_seconds) is True
+        ]
+        target = active[0] if len(active) == 1 else None
 
         if target is not None and target != self._selector:
             if parking is True and target in ("D", "R"):
                 self._shift_warning_until = now + 3.0
-            elif (speed or 0.0) <= 0.1 or target in ("N", self._selector):
+            elif (speed or 0.0) <= 0.1 or target == "N":
                 self._selector = target
 
-        return self._selector, has_gear_hardware
+        return self._selector, target is not None and target == self._selector
 
     def _display_gear(self, speed: float | None, mode: DrivingMode, has_gear_hardware: bool) -> str | None:
         if not has_gear_hardware and self._selector is None:
@@ -117,7 +116,7 @@ class Processor:
         if self._selector in ("P", "R", "N"):
             return self._selector
         current_speed = speed or 0.0
-        if self._selector is None and current_speed <= 0.1:
+        if self._selector is None:
             return "P"
         gear = 1 + sum(current_speed >= threshold for threshold in (30, 55, 85, 115, 145))
         return f"{'S' if mode == DrivingMode.SPORT else 'D'}{gear}"
@@ -156,8 +155,10 @@ class Processor:
             mode = DrivingMode.ECO
         pressed = self.accelerator.update(raw.accelerator, now, c.debounce_seconds)
         parking = self.parking_brake.update(raw.parking_brake, now, c.debounce_seconds)
-        selector, has_gear_hardware = self._update_gear_selector(raw, now, previous.simulated_speed_kmh, parking)
-        drive_requested = bool(pressed) and not parking and selector not in ("P", "N")
+        selector, selector_confirmed = self._update_gear_selector(raw, now, previous.simulated_speed_kmh, parking)
+        drive_requested = bool(pressed) and not parking and (
+            not self._has_gear_hardware or (selector_confirmed and selector in ("D", "R"))
+        )
         speed = None if pressed is None else next_speed(previous.simulated_speed_kmh or 0, drive_requested, mode, elapsed)
         if speed is not None and selector == "R":
             speed = min(20.0, speed)
@@ -175,7 +176,7 @@ class Processor:
             ambient_light_condition=condition, display_theme=theme,
             parking_brake=parking,
             parking_warning=bool(parking) and (bool(pressed) or now < self._shift_warning_until),
-            gear=self._display_gear(speed, mode, has_gear_hardware),
+            gear=self._display_gear(speed, mode, self._has_gear_hardware),
         )
         return self.previous
 

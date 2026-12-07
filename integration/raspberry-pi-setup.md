@@ -1,58 +1,77 @@
-# Raspberry Pi deployment preparation
+# Raspberry Pi hardware deployment
 
-## Bench test without sensors
+## Transfer the update and switch Wi-Fi
 
-The backend can expose the existing v1 BLE link while running in simulation mode. After pairing the phone, run this from `/opt/visteon/backend` with the phone identity address substituted:
+Turn on the Galaxy A56 hotspot. From Windows PowerShell in the project root, upload the package while the Pi is still on its existing network.
 
-```sh
-VEHICLE_SOURCE=simulation VISTEON_SIMULATION_BLE=1 \
-VISTEON_BLE_PEER_ADDRESS=AA:BB:CC:DD:EE:FF \
-../.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```powershell
+scp .\visteon-pi-update.tar.gz .\deployment\raspberry-pi\install-update.sh nexcluster@10.31.83.57:~/
+ssh nexcluster@10.31.83.57
 ```
 
-Launch NexCluster in the Pi desktop with `/usr/bin/python3 /opt/visteon/NexCluster/main.py --ws --kiosk`. Use the Android debug APK built with `--dart-define=TRANSPORT=ble --dart-define=BLE_BENCH=true` so the phone identifies the test readings as simulated. This build flag labels the phone display and does not modify v1 packet bytes.
+On the Pi, stop any manually started Uvicorn process in its original terminal and run:
 
 ```sh
-curl -fsS -X PUT http://127.0.0.1:8000/api/v1/dev/vehicle/state \
-  -H 'Content-Type: application/json' \
-  -d '{"fuel_percent":74,"battery_voltage":12.6,"simulated_speed_kmh":48,"driving_mode":"eco","accelerator_pressed":false,"ambient_light_condition":"bright","display_theme":"day"}'
+if systemctl is-active --quiet visteon.service; then sudo systemctl stop visteon.service; fi
+sh ~/install-update.sh ~/visteon-pi-update.tar.gz
+nmcli device wifi list ifname wlan0
+sh ~/visteon/connect-hotspot.sh
 ```
 
-In `--ws` bench mode, focus the dashboard and use Space, Up/Down, M, L, B or N. The dashboard submits the simulator action to the simulation-only backend, and both displays receive the resulting state. The original `--sim --kiosk` mode remains available as a separate local keyboard test.
+Enter the hotspot password when NetworkManager prompts. SSH can disconnect as the Pi switches Wi-Fi. Connect Windows to the same hotspot, then use the Pi hostname or its new hotspot IPv4 address.
 
-## Hardware deployment
+```powershell
+$pi = 'nexcluster.local'
+ssh "nexcluster@$pi"
+# For future updates, use the same host or substitute the new IPv4 address.
+scp .\visteon-pi-update.tar.gz .\deployment\raspberry-pi\install-update.sh "nexcluster@${pi}:~/"
+```
 
-### Trip and bench controls
+If the hostname does not resolve, read the Pi's address from the hotspot's connected-device details or run `hostname -I` on the Pi with a local or Ethernet connection. If hotspot client isolation prevents SSH, use Ethernet for maintenance.
 
-In the focused dashboard, press **I** to cycle the center strip, **T** to select Trip A/B and **X** to reset the selected trip. **K** toggles the simulated parking brake, **1–4** select P/R/N/D (S in Sport), and **Space** applies simulated throttle. These gear and brake controls are bench inputs. They do not operate physical brakes or a transmission.
+## Configure hardware once
 
-The Pi bench launcher stores simulated trip counters at `/var/lib/visteon/bench-trips.json`. The hardware service stores its own counters at `/var/lib/visteon/trips.json`. The backend saves every 15 seconds while moving and immediately on selection or reset. Set `VISTEON_TANK_LITERS` and `VISTEON_ECONOMY_KM_PER_L` to measured values for hardware range. The bench launcher uses illustrative 45 L and 14 km/L defaults. Simulation PUT can supply `instant_km_per_l` to update the smoothed economy estimate.
-
-Install Raspberry Pi OS and record its version, Python version, BlueZ version and adapter capabilities. Use the `visteon` service account with the permissions needed by BlueZ and the selected ADC/GPIO interfaces. Keep the application in `/opt/visteon` and the service unprivileged. Restrict D-Bus permissions to the service account and required BlueZ registration calls if distro policy requires a change.
+Keep existing populated files in `/etc/visteon`. On a Pi that only ran the bench, install the hardware dependencies and create the service account.
 
 ```sh
-sudo apt install bluez python3-venv python3-pyqt5 python3-gpiozero python3-smbus
-sudo systemctl enable --now bluetooth
-bluetoothctl show
-bluetoothctl power on
-cd /opt/visteon
-python3 -m venv --system-site-packages .venv
-.venv/bin/python -m pip install -r backend/requirements-pi.txt
+sudo apt install bluez python3-venv python3-pyqt5 python3-gpiozero python3-smbus i2c-tools
+getent passwd visteon >/dev/null || sudo useradd --system --user-group --no-create-home visteon
+sudo usermod -aG gpio,i2c visteon
+sudo raspi-config nonint do_i2c 0
+sudo install -d -m 755 /etc/visteon
 ```
 
-Enable I²C with `raspi-config` after confirming the ADS1115 wiring. The NexCluster adapter reuses its raw SMBus ADC driver and supplies GPIO button levels to Visteon. Confirm the proposed channels, pinouts and measured calibration before enabling hardware mode. The backend performs filtering, debouncing and unit conversion.
-
-Copy `deployment/raspberry-pi/hardware.toml.example` to `/etc/visteon/hardware.toml`, populate it with the measured board configuration, and copy `visteon.env.example` to `/etc/visteon/visteon.env`. The environment template selects `app.nexcluster_adapter:create_adapter`. Pair the test phone before starting Visteon. In a controlled setup, use the BlueZ pairing agent and enable adapter pairing/discovery temporarily, then pair from Android Settings and turn discovery off. Set `VISTEON_BLE_PEER_ADDRESS` to the paired identity address shown by BlueZ. Verify the identity path, especially for phones using private addresses. The peripheral exports read/notify telemetry and accepts navigation writes only from the allowlisted identity over an encrypted link. Pairing and bonding behavior must be verified on the chosen BlueZ release.
+Use a virtual environment created with `--system-site-packages` so the service can import the OS GPIO and SMBus packages. For a new install, create it and install the Python requirements:
 
 ```sh
-sudo install -m 644 deployment/raspberry-pi/visteon.service /etc/systemd/system/visteon.service
-sudo systemctl daemon-reload
-sudo systemctl enable --now visteon
-sudo journalctl -u visteon -f
-curl http://127.0.0.1:8000/health
-curl http://127.0.0.1:8000/api/v1/vehicle/state
+sudo python3 -m venv --system-site-packages /opt/visteon/.venv
+sudo /opt/visteon/.venv/bin/pip install -r /opt/visteon/backend/requirements-pi.txt
 ```
 
-Start the teammate's GUI from the Pi graphical session with `/usr/bin/python3 /opt/visteon/NexCluster/main.py --ws --kiosk`. In this mode the GUI subscribes to the shared backend and does not open GPIO or advertise its standalone GATT service. Keep one Uvicorn worker. Build the phone app with `--dart-define=TRANSPORT=ble`; configure routing separately for release as described in the mobile setup. Include the local NexCluster integration changes when copying both directories to the Pi.
+The installer puts the configuration templates under `/opt/visteon/deployment/raspberry-pi`. Copy a template only when its destination is missing. Fill in the actual ADS1115 channels, GPIO BCM pin numbers, polarities, and measured ADC calibration with `sudoedit /etc/visteon/hardware.toml`. Enable the parking brake, gear selector, and trip switch entries that match your wiring. The mode switch is latching and the trip switch selects the next meter after each debounced transition.
 
-If hardware mode fails, check adapter imports and configuration, access to device files, BlueZ and D-Bus privileges, and the advertised UUID. Check that the selected adapter exposes both GATT and LE advertising managers. If navigation writes are rejected, confirm encrypted pairing and the configured identity address. Registration, timing and device permissions remain unverified on the Pi 3B+.
+```sh
+templates=/opt/visteon/deployment/raspberry-pi
+sudo test -f /etc/visteon/hardware.toml || sudo install -m 640 -g visteon "$templates/hardware.toml.example" /etc/visteon/hardware.toml
+sudo test -f /etc/visteon/visteon.env || sudo install -m 600 "$templates/visteon.env.example" /etc/visteon/visteon.env
+```
+
+In `/etc/visteon/visteon.env`, set `VISTEON_BLE_PEER_ADDRESS` to the paired Android phone's **Bluetooth identity address** shown by `bluetoothctl paired-devices` or `bluetoothctl devices Paired`. Use the production BLE build. If BlueZ rejects GATT or advertising registration, check D-Bus access for the `visteon` account before changing service permissions.
+
+## Start and test
+
+While the Pi graphical desktop is logged in as the SSH user, run:
+
+```sh
+sh ~/visteon/start-hardware.sh
+curl -fsS http://127.0.0.1:8000/api/v1/vehicle/state
+```
+
+The launcher starts the hardware service and waits for sensor updates before starting the kiosk. Exercise each wired switch and compare the display, backend readings, and phone Bluetooth updates. Phone route guidance still goes to the shared backend over BLE. The hotspot carries the SSH connection. The Pi speed and RPM readings are derived from hardware inputs under the existing protocol.
+
+If startup fails, inspect both logs:
+
+```sh
+sudo journalctl -u visteon.service -n 40 --no-pager
+journalctl --user -u nexcluster-dashboard.service -n 40 --no-pager
+```
