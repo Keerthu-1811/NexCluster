@@ -48,14 +48,18 @@ def test_processing_parking_brake_gear_selector_and_trip_button():
     assert driving.gear == "D1"
     assert driving.simulated_speed_kmh > 0
 
-    # Short-press release on trip_button triggers "next"
+    # Flipping trip_button toggle triggers "next" on state change, and holding True does not auto-reset
     processor.update(RawSample(50, 12, 80, False, False, parking_brake=False, trip_button=False, gear_p=False, gear_r=False, gear_n=False, gear_d=True), 0.5)
     processor.update(RawSample(50, 12, 80, False, False, parking_brake=False, trip_button=False, gear_p=False, gear_r=False, gear_n=False, gear_d=True), 0.6)
     assert processor.pending_trip_action == "next"
 
-    # Long-press (>= 1.5s) on trip_button triggers "reset"
-    processor.update(RawSample(50, 12, 80, False, False, parking_brake=False, trip_button=True, gear_p=False, gear_r=False, gear_n=False, gear_d=True), 1.0)
-    processor.update(RawSample(50, 12, 80, False, False, parking_brake=False, trip_button=True, gear_p=False, gear_r=False, gear_n=False, gear_d=True), 1.1)
+    # Mode toggle switch: True -> SPORT, False -> ECO
+    processor.update(RawSample(50, 12, 80, False, True, parking_brake=False, trip_button=False, gear_p=False, gear_r=False, gear_n=False, gear_d=True), 1.0)
+    sport = processor.update(RawSample(50, 12, 80, False, True, parking_brake=False, trip_button=False, gear_p=False, gear_r=False, gear_n=False, gear_d=True), 1.1)
+    assert sport.driving_mode == DrivingMode.SPORT
     assert processor.pending_trip_action is None
+
     processor.update(RawSample(50, 12, 80, False, False, parking_brake=False, trip_button=True, gear_p=False, gear_r=False, gear_n=False, gear_d=True), 2.7)
-    assert processor.pending_trip_action == "reset"
+    eco = processor.update(RawSample(50, 12, 80, False, False, parking_brake=False, trip_button=True, gear_p=False, gear_r=False, gear_n=False, gear_d=True), 2.8)
+    assert eco.driving_mode == DrivingMode.ECO
+    assert processor.pending_trip_action == "next"

@@ -89,8 +89,6 @@ class Processor:
         self.last = None
         self._selector: str | None = None
         self._shift_warning_until = 0.0
-        self._trip_pressed_at: float | None = None
-        self._trip_long_fired = False
         self.pending_trip_action: str | None = None
 
     def _update_gear_selector(self, raw: RawSample, now: float, speed: float | None, parking: bool | None) -> tuple[str | None, bool]:
@@ -125,21 +123,10 @@ class Processor:
         return f"{'S' if mode == DrivingMode.SPORT else 'D'}{gear}"
 
     def _update_trip_button(self, raw_trip: bool | None, now: float) -> str | None:
-        pressed = self.trip_button.update(raw_trip, now, self.config.debounce_seconds)
-        if pressed is True:
-            if self._trip_pressed_at is None:
-                self._trip_pressed_at = now
-                self._trip_long_fired = False
-                return None
-            if not self._trip_long_fired and now - self._trip_pressed_at >= 1.5:
-                self._trip_long_fired = True
-                return "reset"
-            return None
-        if pressed is False and self._trip_pressed_at is not None:
-            action = None if self._trip_long_fired else "next"
-            self._trip_pressed_at = None
-            self._trip_long_fired = False
-            return action
+        old_trip = self.trip_button.value
+        new_trip = self.trip_button.update(raw_trip, now, self.config.debounce_seconds)
+        if old_trip is not None and new_trip is not None and new_trip != old_trip:
+            return "next"
         return None
 
     def update(self, raw: RawSample, now: float) -> VehicleState:
@@ -161,11 +148,12 @@ class Processor:
             theme, condition = "day", "bright"
         else:
             condition = "moderate"
-        old_button = self.mode_button.value
         new_button = self.mode_button.update(raw.mode_button, now, c.debounce_seconds)
         mode = previous.driving_mode
-        if old_button is False and new_button is True:
-            mode = DrivingMode.SPORT if mode == DrivingMode.ECO else DrivingMode.ECO
+        if new_button is True:
+            mode = DrivingMode.SPORT
+        elif new_button is False:
+            mode = DrivingMode.ECO
         pressed = self.accelerator.update(raw.accelerator, now, c.debounce_seconds)
         parking = self.parking_brake.update(raw.parking_brake, now, c.debounce_seconds)
         selector, has_gear_hardware = self._update_gear_selector(raw, now, previous.simulated_speed_kmh, parking)
